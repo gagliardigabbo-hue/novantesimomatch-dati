@@ -1,5 +1,5 @@
 {
-"agg": "2026-12-30T00:56+01:00",
+"agg": "2026-12-30T11:44+01:00",
 "ass": {
 "Arsenal": {
 "Saka": [
@@ -59,6 +59,10 @@
 "Henry": [
 "2027-01-12",
 "anca, rientro da definire"
+],
+"Jensen": [
+"2027-01-13",
+"infortunio, rientro da definire"
 ]
 },
 "Brighton": {
@@ -76,10 +80,6 @@
 ]
 },
 "Chelsea": {
-"João Pedro": [
-"D",
-"in dubbio: ginocchio"
-],
 "Hato": [
 "2027-01-12",
 "schiena, rientro da definire"
@@ -91,6 +91,10 @@
 "Emegha": [
 "2027-01-12",
 "coscia (flessori), rientro da definire"
+],
+"Palestra": [
+"2027-01-13",
+"infortunio, rientro da definire"
 ]
 },
 "Coventry": {
@@ -101,6 +105,10 @@
 "Awoniyi": [
 "2027-01-12",
 "caviglia, rientro da definire"
+],
+"Rudoni": [
+"D",
+"in dubbio: da valutare"
 ]
 },
 "Crystal Palace": {
@@ -127,6 +135,10 @@
 "Sarr": [
 "2027-01-12",
 "inguine, rientro da definire"
+],
+"Tomiyasu": [
+"D",
+"in dubbio: infortunio"
 ]
 },
 "Everton": {
@@ -188,10 +200,6 @@
 ]
 },
 "Ipswich": {
-"Emersonn": [
-"D",
-"in dubbio: infortunio"
-],
 "Palacios": [
 "2027-01-12",
 "coscia (flessori), rientro da definire"
@@ -271,6 +279,14 @@
 "Šeško": [
 "2027-01-12",
 "tibia, rientro da definire"
+],
+"Mount": [
+"D",
+"in dubbio: fastidio fisico"
+],
+"Zirkzee": [
+"D",
+"in dubbio: non si è allenato martedì"
 ]
 },
 "Newcastle": {
@@ -2730,6 +2746,21 @@
 "0-1": 13.5,
 "1-0": 14.5,
 "0-0": 21.0
+},
+"t": "2026-12-30",
+"d": "2026-12-30"
+},
+"Fulham|Arsenal": {
+"q": {
+"0-1": 7.0,
+"0-2": 7.25,
+"1-2": 8.25,
+"1-1": 8.0,
+"0-3": 10.0,
+"0-0": 13.0,
+"2-2": 16.5,
+"1-0": 15.0,
+"2-1": 18.0
 },
 "t": "2026-12-30",
 "d": "2026-12-30"
