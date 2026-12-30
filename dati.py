@@ -8,6 +8,8 @@
       Squadra|Giocatore|ok                          torna disponibile
       risultato|AAAA-MM-GG|Casa|Fuori|gol casa|gol fuori
       quota|Casa|Fuori|1-1|8.00                     quota di un risultato esatto (partita non ancora iniziata)
+      probabile|Squadra|Por;Dif,Dif,Dif;Cen,Cen;Att,Att      undici previsto per la prossima partita (reparti divisi da ; dal portiere all'attacco)
+      ufficiale|Casa|Fuori|undici casa|panchina casa|undici fuori|panchina fuori      formazioni ufficiali uscite oggi (undici come sopra, panchina con virgole, anche vuota)
       controllato                                   nessuna novita': aggiorna solo l'ora del controllo
   Se una riga e' sbagliata non viene salvato niente."""
 import json,sys,re,os,datetime as dt
@@ -53,6 +55,16 @@ elif cmd=='metti':
                 q=V.setdefault('quo',{}).setdefault(h+'|'+a,dict(q={},t=oggi,d=m[0][0]))
                 if q['t']!=oggi:q.update(q={},t=oggi)
                 q['q'][e]=o;n+=1;continue
+            if z[0] in('probabile','ufficiale'):
+                def nomi(t,x,xi=True):
+                    assert T.get(t,{}).get('p'),'squadra sconosciuta';L=[[n.strip() for n in l.split(',') if n.strip()] for l in x.split(';')];q=[n for l in L for n in l];no=[n for n in q if n not in {p[0] for p in T[t]['p']}]
+                    if xi:assert not no,'non in rosa (usa: rosa '+t+'): '+', '.join(no);assert len(q)==11==len(set(q)) and len(L[0])==1 and 3<=len(L)<=6,'servono 11 nomi diversi, prima il portiere';return L
+                    return q
+                if z[0]=='probabile':V.setdefault('xi',{})[z[1]]=nomi(z[1],z[2])
+                else:
+                    h,a=z[1:3];m=[c for c in CAL if c[4]==h and c[5]==a and c[0]==oggi];assert m,'partita di oggi non trovata'
+                    V.setdefault('uff',{})[f'{oggi}|{h}|{a}']=[nomi(h,z[3]),nomi(h,z[4],0),nomi(a,z[5]),nomi(a,z[6],0)]
+                n+=1;continue
             t,g,s=z[:3];assert T.get(t,{}).get('p'),'squadra sconosciuta';assert g in {p[0] for p in T[t]['p']},'giocatore non in rosa (usa: rosa '+t+')'
             A=V['ass'].setdefault(t,base(t))
             if s=='ok':A.pop(g,None)
@@ -67,6 +79,7 @@ elif cmd=='metti':
             n+=1
         except (AssertionError,IndexError,ValueError) as e:E.append(f'{l}  -> {e or type(e).__name__}')
     if E or not n:sys.exit('NIENTE SALVATO\n'+'\n'.join(E or ['file vuoto']))
+    V['uff']={k:v for k,v in V.get('uff',{}).items() if k[:10]>=giorno(oggi,-1)}
     V['quo']={k:v for k,v in V.get('quo',{}).items() if v['d']>=oggi}
     V['ass']={t:{g:v for g,v in a.items() if v[0]=='D' or v[0]>oggi} for t,a in V['ass'].items()};V['agg']=ora.isoformat(timespec='minutes')
     json.dump(V,open(F,'w'),ensure_ascii=False,indent=0);print(n,'righe applicate, totale assenti',sum(map(len,V['ass'].values())))
