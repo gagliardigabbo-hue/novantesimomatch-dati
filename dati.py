@@ -34,6 +34,7 @@ elif cmd=='partite':
     P=[c for c in CAL if ora<=quando(c)<=ora+dt.timedelta(hours=h)];print(len(P),'partite in arrivo')
     for c in P:
         print(c[0],c[1],c[2],c[4],'-',c[5])
+        if all(T[t].get('p') for t in c[4:6]):print('    formazioni:','UFFICIALI inserite' if '|'.join([c[0],c[4],c[5]]) in V.get('uff',{}) else 'ufficiali mancanti; probabili: '+', '.join(t+' '+(V.get('xit',{}).get(t) or 'mancante') for t in c[4:6]))
         for t in c[4:6]:
             if T[t].get('p'):print('   ',t+':',', '.join(f'{n} [{s}] {m}' for n,(s,m) in V['ass'].get(t,{}).items() if s=='D' or s>c[0]) or 'nessuno')
     r={tuple(x[:3]) for x in V['ris']};M=[s for s in D.get('sto',[]) if s[5] is None and quando(s)+dt.timedelta(minutes=110)<ora and (s[0],s[3],s[4]) not in r]
@@ -60,7 +61,7 @@ elif cmd=='metti':
                     assert T.get(t,{}).get('p'),'squadra sconosciuta';L=[[n.strip() for n in l.split(',') if n.strip()] for l in x.split(';')];q=[n for l in L for n in l];no=[n for n in q if n not in {p[0] for p in T[t]['p']}]
                     if xi:assert not no,'non in rosa (usa: rosa '+t+'): '+', '.join(no);assert len(q)==11==len(set(q)) and len(L[0])==1 and 3<=len(L)<=6,'servono 11 nomi diversi, prima il portiere';return L
                     return q
-                if z[0]=='probabile':V.setdefault('xi',{})[z[1]]=nomi(z[1],z[2])
+                if z[0]=='probabile':V.setdefault('xi',{})[z[1]]=nomi(z[1],z[2]);V.setdefault('xit',{})[z[1]]=oggi
                 else:
                     h,a=z[1:3];m=[c for c in CAL if c[4]==h and c[5]==a and c[0]==oggi];assert m,'partita di oggi non trovata'
                     V.setdefault('uff',{})[f'{oggi}|{h}|{a}']=[nomi(h,z[3]),nomi(h,z[4],0),nomi(a,z[5]),nomi(a,z[6],0)]
@@ -79,6 +80,7 @@ elif cmd=='metti':
             n+=1
         except (AssertionError,IndexError,ValueError) as e:E.append(f'{l}  -> {e or type(e).__name__}')
     if E or not n:sys.exit('NIENTE SALVATO\n'+'\n'.join(E or ['file vuoto']))
+    V['xit']={t:g for t,g in V.get('xit',{}).items() if g>=giorno(oggi,-5)};V['xi']={t:x for t,x in V.get('xi',{}).items() if t in V['xit']}
     V['uff']={k:v for k,v in V.get('uff',{}).items() if k[:10]>=giorno(oggi,-1)}
     V['quo']={k:v for k,v in V.get('quo',{}).items() if v['d']>=oggi}
     V['ass']={t:{g:v for g,v in a.items() if v[0]=='D' or v[0]>oggi} for t,a in V['ass'].items()};V['agg']=ora.isoformat(timespec='minutes')
