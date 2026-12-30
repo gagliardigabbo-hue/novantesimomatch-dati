@@ -1,5 +1,5 @@
 """Dati quotidiani del sito (vivo.json): assenti e risultati. Le rose e i nomi giusti vengono da rose.json.
-  python3 dati.py partite ORE     partite che iniziano entro ORE, con gli assenti attuali, e risultati mancanti
+  python3 dati.py partite ORE     partite che iniziano entro ORE (minimo 5), con gli assenti attuali, e risultati mancanti
   python3 dati.py rosa SQUADRA    nomi esatti dei giocatori
   python3 dati.py metti FILE      applica le modifiche, una per riga:
       Squadra|Giocatore|fuori|AAAA-MM-GG|motivo     fuori fino a quel giorno escluso (senza data: ? = 14 giorni)
@@ -28,7 +28,7 @@ if cmd=='inizia':
     V=dict(agg=ora.isoformat(timespec='minutes'),ass={t:base(t) for t in T if T[t].get('p')},ris=[]);json.dump(V,open(F,'w'),ensure_ascii=False,indent=0);print(sum(map(len,V['ass'].values())),'assenti,',len(V['ass']),'squadre')
 elif cmd=='rosa':print(', '.join(p[0]+(' ['+'; '.join(V['ass'].get(sys.argv[2],{})[p[0]])+']' if p[0] in V['ass'].get(sys.argv[2],{}) else '') for p in T[sys.argv[2]]['p']))
 elif cmd=='partite':
-    h=float(sys.argv[2]);print('Adesso',ora.strftime('%Y-%m-%d %H:%M'),'- ultimo controllo salvato',V['agg'])
+    h=max(5,float(sys.argv[2]));print('Adesso',ora.strftime('%Y-%m-%d %H:%M'),'- ultimo controllo salvato',V['agg'])
     P=[c for c in CAL if ora<=quando(c)<=ora+dt.timedelta(hours=h)];print(len(P),'partite in arrivo')
     for c in P:
         print(c[0],c[1],c[2],c[4],'-',c[5])
