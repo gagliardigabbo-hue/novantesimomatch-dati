@@ -7,6 +7,8 @@
       Squadra|Giocatore|dubbio|motivo               mostrato, ma non contato
       Squadra|Giocatore|ok                          torna disponibile
       risultato|AAAA-MM-GG|Casa|Fuori|gol casa|gol fuori
+      statistiche|AAAA-MM-GG|Casa|Fuori|corner casa|corner fuori|tiri in porta casa|tiri in porta fuori      a partita finita (90 minuti)
+      giocatore|AAAA-MM-GG|Casa|Fuori|Nome|segna o ammonito|si, no o assente      esito di un pronostico su un giocatore (autogol = no; assente = non ha giocato)
       quota|Casa|Fuori|1-1|8.00                     quota di un risultato esatto (partita non ancora iniziata)
       probabile|Squadra|Por;Dif,Dif,Dif;Cen,Cen;Att,Att      undici previsto per la prossima partita (reparti divisi da ; dal portiere all'attacco)
       ufficiale|Casa|Fuori|undici casa|panchina casa|undici fuori|panchina fuori      formazioni ufficiali uscite oggi (undici come sopra, panchina con virgole, anche vuota)
@@ -25,6 +27,14 @@ def dopo_prossima(t,da):
 def base(t):  # assenti di partenza da squadre.json, gli squalificati diventano una data
     return {p[0]:[dopo_prossima(t,D['dal']) if p[2]=='S' else p[2],p[1]] for p in T[t]['p'] if len(p)>1}
 def quando(c):return dt.datetime.fromisoformat(f'{c[0]}T{c[1]}').replace(tzinfo=Z)
+def da_controllare():  # pronostici fotografati (pro) su statistiche e giocatori, partita finita, esito non ancora inserito
+    o=[]
+    for k,x in V.get('pro',{}).items():
+        c=next((s for s in D.get('sto',[])+CAL if (s[0],s[3],s[4])==tuple(k.split('|')) or (s[0],s[4],s[5])==tuple(k.split('|'))),None)
+        if not c or quando(c)+dt.timedelta(minutes=110)>ora:continue
+        a=V.get('sta',{}).get(k,{});st=any(z[0][0] in 'sc' for z in x[4]) and 'c' not in a;gi=[(z[0][0],z[0][3:]) for z in x[4] if z[0][0] in 'my' and z[0] not in a.get('g',{})]
+        if st or gi:o.append((k,st,gi))
+    return o
 cmd=sys.argv[1]
 if cmd=='inizia':
     V=dict(agg=ora.isoformat(timespec='minutes'),ass={t:base(t) for t in T if T[t].get('p')},ris=[]);json.dump(V,open(F,'w'),ensure_ascii=False,indent=0);print(sum(map(len,V['ass'].values())),'assenti,',len(V['ass']),'squadre')
@@ -39,6 +49,8 @@ elif cmd=='partite':
             if T[t].get('p'):print('   ',t+':',', '.join(f'{n} [{s}] {m}' for n,(s,m) in V['ass'].get(t,{}).items() if s=='D' or s>c[0]) or 'nessuno')
     r={tuple(x[:3]) for x in V['ris']};M=[s for s in D.get('sto',[]) if s[5] is None and quando(s)+dt.timedelta(minutes=110)<ora and (s[0],s[3],s[4]) not in r]
     print(len(M),'risultati mancanti');[print('   ',s[0],s[2],s[3],'-',s[4]) for s in M]
+    q=da_controllare();print(len(q),'pronostici da controllare a partita finita')
+    for k,st,gi in q:print('   ',k.replace('|',' ')+': '+'; '.join((['corner e tiri in porta delle due squadre'] if st else [])+[f"{n} {'segna' if c=='m' else 'ammonito'}?" for c,n in gi]))
     if CAL and CAL[-1][0]<giorno(oggi,3):print('ATTENZIONE: il calendario finisce il',CAL[-1][0])
 elif cmd=='metti':
     E=[];n=0;S={(s[0],s[3],s[4]):s for s in D.get('sto',[])}
@@ -51,6 +63,14 @@ elif cmd=='metti':
             if z[0]=='risultato':
                 k=tuple(z[1:4]);x,y=int(z[4]),int(z[5]);assert k in S,'partita non in archivio';assert quando(S[k])+dt.timedelta(minutes=100)<ora,'partita non finita';assert 0<=x<15 and 0<=y<15
                 V['ris']=[q for q in V['ris'] if tuple(q[:3])!=k]+[[*k,x,y]];n+=1;continue
+            if z[0] in('statistiche','giocatore'):
+                k='|'.join(z[1:4]);assert k in V.get('pro',{}),'partita non fotografata';c=next((s for s in D.get('sto',[])+CAL if (s[0],s[3],s[4])==tuple(z[1:4]) or (s[0],s[4],s[5])==tuple(z[1:4])),None);assert c and quando(c)+dt.timedelta(minutes=100)<ora,'partita non finita'
+                if z[0]=='statistiche':
+                    v=[int(x) for x in z[4:8]];assert len(v)==4 and all(0<=x<=30 for x in v),'servono 4 numeri';q=dict(c=v[:2],s=v[2:])
+                else:
+                    e=[x[0] for x in V['pro'][k][4] if x[0][0]=={'segna':'m','ammonito':'y'}.get(z[5]) and x[0][3:]==z[4]];assert e,'pronostico non trovato';assert z[6] in('si','no','assente'),'si, no o assente'
+                    q=dict(g={**V.get('sta',{}).get(k,{}).get('g',{}),e[0]:{'si':1,'no':0,'assente':-1}[z[6]]})
+                V.setdefault('sta',{}).setdefault(k,{}).update(q);n+=1;continue
             if z[0]=='quota':
                 h,a,e,o=z[1],z[2],z[3],float(z[4].replace(',','.'));m=[c for c in CAL if c[4]==h and c[5]==a and quando(c)>ora];assert m,'partita non trovata o iniziata';assert re.fullmatch(r'[0-5]-[0-5]',e) and 2<=o<=500,'quota non valida'
                 q=V.setdefault('quo',{}).setdefault(h+'|'+a,dict(q={},t=oggi,d=m[0][0]))
@@ -82,6 +102,7 @@ elif cmd=='metti':
     if E or not n:sys.exit('NIENTE SALVATO\n'+'\n'.join(E or ['file vuoto']))
     V['xit']={t:g for t,g in V.get('xit',{}).items() if g>=giorno(oggi,-5)};V['xi']={t:x for t,x in V.get('xi',{}).items() if t in V['xit']}
     V['uff']={k:v for k,v in V.get('uff',{}).items() if k[:10]>=giorno(oggi,-1)}
+    V['sta']={k:v for k,v in V.get('sta',{}).items() if k in V.get('pro',{})}
     V['quo']={k:v for k,v in V.get('quo',{}).items() if v['d']>=oggi}
     V['ass']={t:{g:v for g,v in a.items() if v[0]=='D' or v[0]>oggi} for t,a in V['ass'].items()};V['agg']=ora.isoformat(timespec='minutes')
     json.dump(V,open(F,'w'),ensure_ascii=False,indent=0);print(n,'righe applicate, totale assenti',sum(map(len,V['ass'].values())))
