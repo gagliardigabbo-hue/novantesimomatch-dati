@@ -1,0 +1,29 @@
+name: Cali delle quote
+on:
+  schedule:
+    - cron: '17 8-21 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: quote
+jobs:
+  quote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/cache/restore@v4
+        with: {path: .stato, key: 'stato-${{ github.run_id }}-${{ github.run_attempt }}', restore-keys: stato-}
+      - run: node quote.mjs
+        env: {ODDS_KEY: '${{ secrets.ODDS_KEY }}'}
+      - if: always()
+        uses: actions/cache/save@v4
+        with: {path: .stato, key: 'stato-${{ github.run_id }}-${{ github.run_attempt }}'}
+      - if: always()
+        run: |
+          git add quote.json 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git config user.name controllo-quote; git config user.email controllo-quote@users.noreply.github.com
+          git commit -qm "Quote del risultato esatto"; git pull -q --rebase origin main; git push -q origin HEAD:main
