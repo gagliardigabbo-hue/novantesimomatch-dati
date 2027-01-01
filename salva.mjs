@@ -1,5 +1,5 @@
 // Fotografa i pronostici delle partite di oggi e domani non ancora iniziate, con lo stesso modello dell'analisi del sito.
-//   node salva.mjs CARTELLA_DEL_SITO      scrive "pro" in vivo.json: {"data|casa|fuori":[ora del salvataggio,p1,pX,p2,[[codice,p],[codice,p]],[p mix,['1-0 2-0 3-0',...]]]}
+//   node salva.mjs CARTELLA_DEL_SITO      scrive "pro" in vivo.json: {"data|casa|fuori":[ora del salvataggio,p1,pX,p2,[[codice,p],[codice,p]],[p mix,['1-0 2-0 3-0',...]],[extra chicca,p]]}
 // Una partita iniziata non cambia piu'. Il sito mostra i 3 piu' probabili dal 65% (1X2 compreso) piu' marcatore e ammonito. Qui si salvano: 1) il piu' probabile sui gol (doppia chance solo se manca altro);
 // 2) il piu' probabile sui tiri in porta e sui corner, fra 65% e 80% (oltre e' scontato; una squadra ha la precedenza dal 70%); 3) il marcatore dal 35% e l'ammonito dal 25%, uno per tipo.
 // Codici: s = tiri in porta, c = corner, poi 0 casa / 1 fuori / niente = totale, poi >soglia o <soglia; m0:Nome segna, y1:Nome ammonito.
@@ -15,15 +15,15 @@ const mixi=G=>{const s=f=>G.reduce((t,r,i)=>t+r.reduce((u,p,j)=>u+(f(i,j)?p:0),0
  const L=RMX.map(([n,g])=>g.filter(z=>z.length>1&&z.every(q=>ok(+q[0],+q[1]))).map(z=>[z.reduce((t,q)=>t+(G[+q[0]]?.[+q[1]]||0),0),z.map(q=>q[0]+'-'+q[1])]).sort((p,q)=>q[0]-p[0])).filter(l=>l[0]?.[0]>=.305).sort((p,q)=>q[0][0]-p[0][0])[0]?.slice(0,2).filter((z,i)=>!i||z[0]>=.305);
  return L?{f:f=='F'?(w>0?'1':'2'):f,t:L.reduce((t,z)=>t+z[0],0),L}:null};
 const A=fs.readFileSync(S+'/app.js','utf8'),H='window.archivio_=';if(!A.includes(H))throw Error('app.js cambiato: aggiornare salva.mjs');
-vm.runInContext(A.replace(H,"window.__f=(d,v)=>{D=d;mode='club';CL=(D.cal||[]).filter(z=>D.club.T[z[4]]&&D.club.T[z[5]]);KR=D.meta.arbitri;vivo(v);return prossime().map(m=>{const x=dado(m[4],m[5]);const L=[],num=(k,v,f)=>{if(!v)return;const t=v[0]+v[1],b=Math.round(t)-.5;for(const z of [b-2,b-1,b,b+1,b+2])if(z>0){const q=ov(t,z,f);L.push([k+'>'+z,q,'n'],[k+'<'+z,1-q,'n'])}v.forEach((u,i)=>{const z=Math.max(.5,Math.round(u)-.5);L.push([k+i+'>'+z,ov(u,z,TF[k]),'n'],[k+i+'<'+(z+1),1-ov(u,z+1,TF[k]),'n'])})};num('s',x.ti,1.094);num('c',x.c,1.15);marca(m[4],m[5],x.x,x.y,x.ap).forEach((e,i)=>(e||[]).forEach(z=>L.push(['m'+i+':'+z.n,z.p,'m'])));ammon(m[4],m[5],x.g,x.ap).forEach(z=>L.push(['y'+z.t+':'+z.n,z.p,'y']));return {m:m.slice(0,6),G:x.G,p:x.p,L}})};"+H),box);
+vm.runInContext(A.replace(H,"window.__f=(d,v)=>{D=d;mode='club';CL=(D.cal||[]).filter(z=>D.club.T[z[4]]&&D.club.T[z[5]]);KR=D.meta.arbitri;vivo(v);return prossime().map(m=>{const x=dado(m[4],m[5]);const L=[],num=(k,v,f)=>{if(!v)return;const t=v[0]+v[1],b=Math.round(t)-.5;for(const z of [b-2,b-1,b,b+1,b+2])if(z>0){const q=ov(t,z,f);L.push([k+'>'+z,q,'n'],[k+'<'+z,1-q,'n'])}v.forEach((u,i)=>{const z=Math.max(.5,Math.round(u)-.5);L.push([k+i+'>'+z,ov(u,z,TF[k]),'n'],[k+i+'<'+(z+1),1-ov(u,z+1,TF[k]),'n'])})};num('s',x.ti,1.094);num('c',x.c,1.15);marca(m[4],m[5],x.x,x.y,x.ap).forEach((e,i)=>(e||[]).forEach(z=>L.push(['m'+i+':'+z.n,z.p,'m'])));ammon(m[4],m[5],x.g,x.ap).forEach(z=>L.push(['y'+z.t+':'+z.n,z.p,'y']));const ch=chicca(m[4],m[5],x);return {m:m.slice(0,6),G:x.G,p:x.p,L,ch:ch&&[ch.s,ch.p]}})};"+H),box);
 const ora=new Date().toLocaleString('sv-SE',{timeZone:'Europe/Rome'}).slice(0,16),oggi=ora.slice(0,10),dom=new Date(Date.parse(oggi+'T12:00Z')+864e5).toISOString().slice(0,10),r4=x=>+x.toFixed(4);
 V.pro??={};let n=0;
-for(const {m,G,p,L} of box.__f(D,JSON.parse(JSON.stringify(V)))){const [d,o,l,,h,a]=m;if(d>dom||d+' '+o<=ora)continue;
+for(const {m,G,p,L,ch} of box.__f(D,JSON.parse(JSON.stringify(V)))){const [d,o,l,,h,a]=m;if(d>dom||d+' '+o<=ora)continue;
  const s=f=>{let t=0;G.forEach((r,i)=>r.forEach((q,j)=>{if(f(i,j))t+=q}));return t},e=p.indexOf(Math.max(...p));
  const T=[['o1.5',s((i,j)=>i+j>1),'g'],['u3.5',s((i,j)=>i+j<4),'g'],['o2.5',s((i,j)=>i+j>2),'g'],['u2.5',s((i,j)=>i+j<3),'g'],['GG',s((i,j)=>i&&j),'b'],['NG',s((i,j)=>!(i&&j)),'b'],['H1',s(i=>i>0),'s'],['A1',s((i,j)=>j>0),'s'],...(e==0||e==1?[['1X',p[0]+p[1],'d']]:[]),...(e==2||e==1?[['X2',p[1]+p[2],'d']]:[])].filter(z=>z[1]>=.65).sort((x,y)=>(x[2]=='d')-(y[2]=='d')||y[1]-x[1]),X=[];
  const su=f=>L.filter(f).sort((x,y)=>y[1]-x[1])[0],num=k=>su(z=>z[0][0]==k&&/^[sc][01]/.test(z[0])&&z[1]>=.7&&z[1]<=.8)||su(z=>z[0][0]==k&&z[2]=='n'&&z[1]>=.65&&z[1]<=.8);
  if(T[0])X.push(T[0]);for(const k of 'sc'){const z=num(k);if(z)X.push(z)}if(X.length+(p[e]>=.65)<3){const z=T.find(z=>z[2]!=X[0]?.[2]);if(z)X.push(z)}
  for(const [k,t] of [['m',.345],['y',.245]]){const z=su(z=>z[2]==k&&z[1]>=t);if(z)X.push(z)}
- const MX=mixi(G);V.pro[[d,h,a].join('|')]=[ora,...p.map(r4),X.map(z=>[z[0],r4(z[1])]),MX?[r4(MX.t),MX.L.map(z=>z[1].join(' '))]:null];n++}
+ const MX=mixi(G);V.pro[[d,h,a].join('|')]=[ora,...p.map(r4),X.map(z=>[z[0],r4(z[1])]),MX?[r4(MX.t),MX.L.map(z=>z[1].join(' '))]:null,ch?[ch[0],r4(ch[1])]:null];n++}
 const lim=new Date(Date.parse(oggi+'T12:00Z')-60*864e5).toISOString().slice(0,10);for(const k in V.pro)if(k<lim)delete V.pro[k];
 fs.writeFileSync(F,JSON.stringify(V,null,0));console.log(n,'partite fotografate,',Object.keys(V.pro).length,'in archivio');
