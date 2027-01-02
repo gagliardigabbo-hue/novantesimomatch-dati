@@ -1,6 +1,7 @@
 """Dati quotidiani del sito (vivo.json): assenti e risultati. Le rose e i nomi giusti vengono da rose.json.
   python3 dati.py partite ORE     partite che iniziano entro ORE (minimo 5), con gli assenti attuali, e risultati mancanti
   python3 dati.py rosa SQUADRA    nomi esatti dei giocatori
+  python3 dati.py arbitri         partite dei prossimi 5 giorni senza arbitro e nomi esatti degli arbitri con le statistiche
   python3 dati.py metti FILE      applica le modifiche, una per riga:
       Squadra|Giocatore|fuori|AAAA-MM-GG|motivo     fuori fino a quel giorno escluso (senza data: ? = 14 giorni)
       Squadra|Giocatore|squalificato                salta la prossima partita
@@ -9,6 +10,7 @@
       risultato|AAAA-MM-GG|Casa|Fuori|gol casa|gol fuori
       statistiche|AAAA-MM-GG|Casa|Fuori|corner casa|corner fuori|tiri in porta casa|tiri in porta fuori      a partita finita (90 minuti)
       giocatore|AAAA-MM-GG|Casa|Fuori|Nome|segna o ammonito|si, no o assente      esito di un pronostico su un giocatore (autogol = no; assente = non ha giocato)
+      arbitro|Casa|Fuori|Nome                       arbitro designato (nome esatto da: dati.py arbitri). Va in squadre.json: il sito ricalcola i cartellini
       quota|Casa|Fuori|1-1|8.00                     quota di un risultato esatto (partita non ancora iniziata)
       probabile|Squadra|Por;Dif,Dif,Dif;Cen,Cen;Att,Att      undici previsto per la prossima partita (reparti divisi da ; dal portiere all'attacco)
       ufficiale|Casa|Fuori|undici casa|panchina casa|undici fuori|panchina fuori      formazioni ufficiali uscite oggi (undici come sopra, panchina con virgole, anche vuota). Un titolare che non e' in rosa si scrive lo stesso, con nome e cognome come nella distinta (massimo 4 per squadra)
@@ -42,10 +44,31 @@ def da_controllare():  # pronostici fotografati (pro) su statistiche e giocatori
         a=V.get('sta',{}).get(k,{});st=any(z[0][0] in 'sc' for z in x[4]) and 'c' not in a;gi=[(z[0][0],z[0][3:]) for z in x[4] if z[0][0] in 'my' and z[0] not in a.get('g',{})]
         if st or gi:o.append((k,st,gi))
     return o
+SQ=R+'/squadre.json'
+def arb_tab(Q,lega):  # arbitri con statistiche per quel campionato
+    r=Q['club']['ref'];return r.get(r.get(lega,''),{})
+def arb_nome(n,tab):  # nome esatto della tabella: stesso cognome e, se serve, stessa iniziale del nome
+    import unicodedata
+    k=lambda x:re.sub('[^a-z ]','',''.join(c for c in unicodedata.normalize('NFD',x.lower()) if not unicodedata.combining(c))).split()
+    a=k(n);e=[t for t in tab if sorted(k(t))==sorted(a)]
+    if e:return e[0]
+    e=[t for t in tab if k(t)[:len(a)]==a]  # cognome scritto per intero, es. Di Marco
+    if len(e)==1:return e[0]
+    lun=lambda w:[x for x in w if len(x)>2];P=[]
+    for t in tab:
+        b=k(t);com=set(lun(a))&set(lun(b))
+        if not com:continue
+        ia=[x[0] for x in a if x not in com];ib=[x[0] for x in b if x not in com]
+        if not ia or not ib or set(ia)&set(ib):P.append((len(''.join(com)),t))
+    P.sort(reverse=True);return P[0][1] if P and (len(P)==1 or P[0][0]>P[1][0]) else None
 cmd=sys.argv[1]
 if cmd=='inizia':
     V=dict(agg=ora.isoformat(timespec='minutes'),ass={t:base(t) for t in T if T[t].get('p')},ris=[]);json.dump(V,open(F,'w'),ensure_ascii=False,indent=0);print(sum(map(len,V['ass'].values())),'assenti,',len(V['ass']),'squadre')
 elif cmd=='rosa':print(', '.join(p[0]+(' ['+'; '.join(V['ass'].get(sys.argv[2],{})[p[0]])+']' if p[0] in V['ass'].get(sys.argv[2],{}) else '') for p in T[sys.argv[2]]['p']))
+elif cmd=='arbitri':
+    Q=json.load(open(SQ));A=Q['meta']['arbitri'];P=[c for c in CAL if ora<=quando(c)<=ora+dt.timedelta(days=5)];M=[c for c in P if c[4]+'|'+c[5] not in A]
+    print(len(P),'partite nei prossimi 5 giorni,',len(M),'senza arbitro');[print('   ',c[0],c[1],c[2],c[4],'-',c[5]) for c in M]
+    for l in sorted({c[2] for c in M}):print(l,'nomi:',', '.join(arb_tab(Q,l)) or 'nessuna statistica: scrivi nome e cognome')
 elif cmd=='partite':
     h=max(5,float(sys.argv[2]));print('Adesso',ora.strftime('%Y-%m-%d %H:%M'),'- ultimo controllo salvato',V['agg'])
     P=[c for c in CAL if ora<=quando(c)<=ora+dt.timedelta(hours=h)];print(len(P),'partite in arrivo')
@@ -60,7 +83,7 @@ elif cmd=='partite':
     for k,st,gi in q:print('   ',k.replace('|',' ')+': '+'; '.join((['corner e tiri in porta delle due squadre'] if st else [])+[f"{n} {'segna' if c=='m' else 'ammonito'}?" for c,n in gi]))
     if CAL and CAL[-1][0]<giorno(oggi,3):print('ATTENZIONE: il calendario finisce il',CAL[-1][0])
 elif cmd=='metti':
-    E=[];n=0;S={(s[0],s[3],s[4]):s for s in D.get('sto',[])}
+    E=[];n=0;AR=None;S={(s[0],s[3],s[4]):s for s in D.get('sto',[])}
     for l in open(sys.argv[2]):
         l=l.strip()
         if not l:continue
@@ -78,6 +101,11 @@ elif cmd=='metti':
                     e=[x[0] for x in V['pro'][k][4] if x[0][0]=={'segna':'m','ammonito':'y'}.get(z[5]) and x[0][3:]==z[4]];assert e,'pronostico non trovato';assert z[6] in('si','no','assente'),'si, no o assente'
                     q=dict(g={**V.get('sta',{}).get(k,{}).get('g',{}),e[0]:{'si':1,'no':0,'assente':-1}[z[6]]})
                 V.setdefault('sta',{}).setdefault(k,{}).update(q);n+=1;continue
+            if z[0]=='arbitro':
+                h,a,n_=z[1:4];m=[c for c in CAL if c[4]==h and c[5]==a and quando(c)>ora];assert m,'partita non trovata o iniziata';assert len(n_)>3 and re.fullmatch(r"[^\d|<>]{4,45}",n_),'nome non valido'
+                AR=AR or json.load(open(SQ));t=arb_tab(AR,m[0][2]);v=arb_nome(n_,t) if t else n_
+                if not v:print('SENZA STATISTICHE',h,a+':',n_)
+                AR['meta']['arbitri'][h+'|'+a]=v or n_;n+=1;continue
             if z[0]=='quota':
                 h,a,e,o=z[1],z[2],z[3],float(z[4].replace(',','.'));m=[c for c in CAL if c[4]==h and c[5]==a and quando(c)>ora];assert m,'partita non trovata o iniziata';assert re.fullmatch(r'[0-5]-[0-5]',e) and 2<=o<=500,'quota non valida'
                 q=V.setdefault('quo',{}).setdefault(h+'|'+a,dict(q={},t=oggi,d=m[0][0]))
@@ -121,4 +149,5 @@ elif cmd=='metti':
     V['sta']={k:v for k,v in V.get('sta',{}).items() if k in V.get('pro',{})}
     V['quo']={k:v for k,v in V.get('quo',{}).items() if v['d']>=oggi}
     V['ass']={t:{g:v for g,v in a.items() if v[0]=='D' or v[0]>oggi} for t,a in V['ass'].items()};V['agg']=ora.isoformat(timespec='minutes')
+    if AR:json.dump(AR,open(SQ,'w'),ensure_ascii=False,separators=(',',':'))
     json.dump(V,open(F,'w'),ensure_ascii=False,indent=0);print(n,'righe applicate, totale assenti',sum(map(len,V['ass'].values())))
