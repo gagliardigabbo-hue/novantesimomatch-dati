@@ -11,7 +11,7 @@
       giocatore|AAAA-MM-GG|Casa|Fuori|Nome|segna o ammonito|si, no o assente      esito di un pronostico su un giocatore (autogol = no; assente = non ha giocato)
       quota|Casa|Fuori|1-1|8.00                     quota di un risultato esatto (partita non ancora iniziata)
       probabile|Squadra|Por;Dif,Dif,Dif;Cen,Cen;Att,Att      undici previsto per la prossima partita (reparti divisi da ; dal portiere all'attacco)
-      ufficiale|Casa|Fuori|undici casa|panchina casa|undici fuori|panchina fuori      formazioni ufficiali uscite oggi (undici come sopra, panchina con virgole, anche vuota)
+      ufficiale|Casa|Fuori|undici casa|panchina casa|undici fuori|panchina fuori      formazioni ufficiali uscite oggi (undici come sopra, panchina con virgole, anche vuota). Un titolare che non e' in rosa si scrive lo stesso, con nome e cognome come nella distinta (massimo 4 per squadra)
       controllato                                   nessuna novita': aggiorna solo l'ora del controllo
   Se una riga e' sbagliata non viene salvato niente."""
 import json,sys,re,os,datetime as dt
@@ -26,6 +26,13 @@ def dopo_prossima(t,da):
     m=[c for c in CAL if t in c[4:6] and c[0]>=da];return giorno(m[0][0],1) if m else giorno(da,8)
 def base(t):  # assenti di partenza da squadre.json, gli squalificati diventano una data
     return {p[0]:[dopo_prossima(t,D['dal']) if p[2]=='S' else p[2],p[1]] for p in T[t]['p'] if len(p)>1}
+def simile(n,P):  # nome della rosa che sembra lo stesso giocatore scritto in un altro modo
+    import unicodedata,difflib
+    k=lambda x:re.sub('[^a-z ]','',''.join(c for c in unicodedata.normalize('NFD',x.lower().replace('ø','o').replace('ł','l').replace('ı','i').replace('đ','d')) if not unicodedata.combining(c))).split()
+    a=k(n)
+    for p in P:
+        b=k(p[0])
+        if a and b and (a==b or a[-1]==b[-1] or set(a)<=set(b) or set(b)<=set(a) or difflib.SequenceMatcher(None,a[-1],b[-1]).ratio()>.84):return p[0]
 def quando(c):return dt.datetime.fromisoformat(f'{c[0]}T{c[1]}').replace(tzinfo=Z)
 def da_controllare():  # pronostici fotografati (pro) su statistiche e giocatori, partita finita, esito non ancora inserito
     o=[]
@@ -79,7 +86,16 @@ elif cmd=='metti':
             if z[0] in('probabile','ufficiale'):
                 def nomi(t,x,xi=True):
                     assert T.get(t,{}).get('p'),'squadra sconosciuta';L=[[n.strip() for n in l.split(',') if n.strip()] for l in x.split(';')];q=[n for l in L for n in l];no=[n for n in q if n not in {p[0] for p in T[t]['p']}]
-                    if xi:assert not no,'non in rosa (usa: rosa '+t+'): '+', '.join(no);assert len(q)==11==len(set(q)) and len(L[0])==1 and 3<=len(L)<=6,'servono 11 nomi diversi, prima il portiere';return L
+                    if xi:
+                        if z[0]=='ufficiale':  # un titolare vero che manca dalla rosa (giovane o appena arrivato) non blocca la partita: compare col suo nome
+                            for n in no:
+                                if n[0]=='*':continue
+                                v=simile(n,T[t]['p']);assert not v,f'{n} in rosa si chiama {v} (se e\' un altro giocatore scrivi *{n})'
+                            assert len(no)<=4,'troppi nomi non in rosa (usa: rosa '+t+'): '+', '.join(no)
+                            if no:print('NUOVI (non in rosa)',t+':',', '.join(n.lstrip('*') for n in no))
+                            L=[[n.lstrip('*') for n in l] for l in L];q=[n for l in L for n in l]
+                        else:assert not no,'non in rosa (usa: rosa '+t+'): '+', '.join(no)
+                        assert len(q)==11==len(set(q)) and len(L[0])==1 and 3<=len(L)<=6,'servono 11 nomi diversi, prima il portiere';return L
                     return q
                 if z[0]=='probabile':V.setdefault('xi',{})[z[1]]=nomi(z[1],z[2]);V.setdefault('xit',{})[z[1]]=oggi
                 else:
